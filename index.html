@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Molinillo Manual ANDES-PRO M50 • Visor 3D Interactivo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0e14;
+      font-family: 'Inter', sans-serif;
+      color: #f1f5f9;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* Glassmorphism panels */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.55);
+    }
+
+    .glass-btn {
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .glass-btn:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: rgba(245, 158, 11, 0.5);
+      transform: translateY(-1px);
+    }
+
+    .glass-btn.active {
+      background: linear-gradient(135deg, rgba(217, 119, 6, 0.85), rgba(180, 83, 9, 0.9));
+      border-color: #fbbf24;
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.35);
+    }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(51, 65, 85, 0.8);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fbbf24, #d97706);
+      border: 3px solid #0f172a;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.65);
+      cursor: grab;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.9);
+    }
+
+    input[type="range"]::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.05);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fbbf24, #d97706);
+      border: 3px solid #0f172a;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.65);
+      cursor: grab;
+    }
+
+    /* Floating 3D Pins */
+    .callout-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      z-index: 15;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 0.25s ease, transform 0.2s ease;
+    }
+
+    .callout-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px 3px 4px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      font-size: 11px;
+      font-weight: 600;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+
+    .callout-badge:hover, .callout-pin.selected .callout-badge {
+      background: rgba(217, 119, 6, 0.95);
+      border-color: #fef3c7;
+      transform: scale(1.08);
+    }
+
+    .callout-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f59e0b;
+      color: #0f172a;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 10px;
+    }
+
+    .callout-pin.selected .callout-num {
+      background: #ffffff;
+      color: #b45309;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.3);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(245, 158, 11, 0.6);
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+
+  <!-- Import Map con versiones verificadas en jsDelivr -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+        "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- Contenedor WebGL 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Capa de Etiquetas Flotantes 3D -->
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- Pantalla de Carga Inicial -->
+  <div id="loader-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0b0e14] transition-opacity duration-500">
+    <div class="w-14 h-14 border-4 border-amber-500/30 border-t-amber-500 rounded-full animate-spin mb-4"></div>
+    <p class="text-sm font-medium tracking-wider uppercase text-amber-400 font-mono-tech">Construyendo Geometría CAD 3D...</p>
+    <p class="text-xs text-slate-400 mt-1">ANDES-PRO M50 • Escala 1:1 (mm)</p>
+  </div>
+
+  <!-- Encabezado Superior -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Título y Código -->
+    <div class="glass-panel rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+        <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white leading-tight">Molinillo Manual ANDES-PRO M50</h1>
+          <span class="hidden md:inline-block px-2 py-0.5 text-[10px] font-mono-tech font-semibold rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">FT-EQ-002</span>
+        </div>
+        <p class="text-[11px] sm:text-xs text-slate-300">Visor 3D Interactivo • Muelas Cónicas Al₂O₃ • Ø 52 × 165 mm</p>
+      </div>
+    </div>
+
+    <!-- Botones de Vistas de Cámara Rápida y Herramientas -->
+    <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <div class="glass-panel rounded-2xl p-1 flex items-center gap-1">
+        <button data-cam="iso" class="cam-btn glass-btn active px-2.5 py-1.5 rounded-xl text-xs font-medium">Isométrica</button>
+        <button data-cam="front" class="cam-btn glass-btn px-2.5 py-1.5 rounded-xl text-xs font-medium">Frontal</button>
+        <button data-cam="side" class="cam-btn glass-btn px-2.5 py-1.5 rounded-xl text-xs font-medium hidden sm:inline-block">Lateral</button>
+        <button data-cam="top" class="cam-btn glass-btn px-2.5 py-1.5 rounded-xl text-xs font-medium hidden sm:inline-block">Superior</button>
+        <button data-cam="burrs" class="cam-btn glass-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-amber-300">Detalle Muelas</button>
+      </div>
+
+      <button id="toggle-bom-btn" class="glass-panel glass-btn px-3 py-2 rounded-2xl text-xs font-semibold flex items-center gap-1.5 text-slate-100" title="Mostrar/Ocultar Lista de Piezas">
+        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+        </svg>
+        <span class="hidden md:inline">Piezas (8)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Panel Lateral Desplegable: Lista de Materiales (BOM) y Ficha de Componente -->
+  <aside id="bom-sidebar" class="fixed top-20 right-3 bottom-36 w-72 sm:w-80 z-20 glass-panel rounded-2xl flex flex-col overflow-hidden transition-all duration-300 translate-x-0">
+    <div class="px-4 py-3 border-b border-slate-700/60 flex items-center justify-between">
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 font-mono-tech">Lista de Materiales (BOM)</h2>
+        <p class="text-[11px] text-slate-400">Haz clic en una pieza para inspeccionar</p>
+      </div>
+      <button id="close-bom-btn" class="p-1.5 rounded-lg hover:bg-slate-700/60 text-slate-400 hover:text-white">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Lista Scrollable de las 8 Piezas -->
+    <div id="bom-list" class="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+      <!-- Se llena dinámicamente desde JS -->
+    </div>
+
+    <!-- Tarjeta de Detalle Técnico de Pieza Seleccionada -->
+    <div id="part-detail-card" class="p-3.5 bg-slate-900/90 border-t border-slate-700/70 text-xs">
+      <div class="flex items-center justify-between mb-1">
+        <span id="detail-code" class="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">CONJUNTO COMPLETO</span>
+        <button id="reset-selection-btn" class="hidden text-[11px] text-amber-400 hover:underline">Ver todo</button>
+      </div>
+      <h3 id="detail-title" class="font-bold text-slate-100 text-sm mb-1">ANDES-PRO M50 (8 Piezas)</h3>
+      <p id="detail-material" class="text-[11px] text-amber-200/90 font-medium mb-1">Material: Acero Inox AISI 304, Nogal y Cerámica Al₂O₃</p>
+      <p id="detail-desc" class="text-[11px] text-slate-300 leading-relaxed">Dispositivo mecánico portátil de molienda manual con muelas cónicas de precisión (Cap. máx. 25 g).</p>
+    </div>
+  </aside>
+
+  <!-- Panel Inferior: Barra Deslizable de Desarme / Ensamble y Controles de Simulación -->
+  <footer class="fixed bottom-3 left-3 right-3 z-20 flex flex-col items-center pointer-events-none">
+    <div class="glass-panel rounded-2xl p-3 sm:px-5 sm:py-3.5 w-full max-w-4xl pointer-events-auto">
+      
+      <!-- Fila Superior: Estado y Barra Deslizable -->
+      <div class="flex flex-col gap-1.5 mb-3">
+        <div class="flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-slate-200">Control de Desarme / Ensamble:</span>
+            <span id="stage-label" class="px-2 py-0.5 rounded-md bg-slate-800/90 border border-slate-700 text-amber-400 font-medium text-[11px]">
+              Conjunto Ensamblado (0%)
+            </span>
+          </div>
+          <span id="explode-percent" class="font-mono-tech font-bold text-sm text-amber-400">0%</span>
+        </div>
+
+        <!-- Barra Deslizable Principal -->
+        <div class="relative flex items-center py-1">
+          <input id="explode-slider" type="range" min="0" max="100" step="0.1" value="0" aria-label="Deslizador de desarme del molinillo" />
+        </div>
+
+        <!-- Marcas de referencia del slider -->
+        <div class="flex justify-between text-[10px] font-mono-tech text-slate-400 px-0.5">
+          <span>0% Ensamblado</span>
+          <span class="hidden sm:inline">25% Manivela/Tapa</span>
+          <span class="hidden sm:inline">55% Cuerpo/Banda</span>
+          <span class="hidden sm:inline">80% Muelas Al₂O₃</span>
+          <span>100% Despiece Total</span>
+        </div>
+      </div>
+
+      <!-- Fila Inferior: Botones de Acción Rápida -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-700/50">
+        <!-- Acciones de Ensamble -->
+        <div class="flex items-center gap-1.5">
+          <button id="btn-assemble" class="glass-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-300 border-emerald-500/30 hover:border-emerald-400 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>
+            Ensamblar (0%)
+          </button>
+          <button id="btn-explode" class="glass-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-amber-300 border-amber-500/30 hover:border-amber-400 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+            </svg>
+            Desarmar todo (100%)
+          </button>
+        </div>
+
+        <!-- Modos de Visualización y Simulación -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-grind" class="glass-btn px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Simular Molienda</span>
+          </button>
+
+          <button id="btn-xray" class="glass-btn px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+            <span>Vista Rayos X</span>
+          </button>
+
+          <button id="btn-labels" class="glass-btn active px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5">
+            <span class="w-3.5 h-3.5 rounded-full bg-amber-400 text-slate-950 font-mono-tech font-bold text-[9px] flex items-center justify-center">8</span>
+            <span>Etiquetas</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- Script Principal 3D -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import gsap from 'gsap';
+
+    // =========================================================================
+    // 1. DATOS TÉCNICOS DE LAS 8 PIEZAS (SEGÚN FICHA TÉCNICA FT-EQ-002)
+    // =========================================================================
+    const PARTS_METADATA = [
+      {
+        id: 1,
+        code: 'CMP-M50-01',
+        name: 'Perilla de nogal',
+        material: 'Madera natural de nogal barnizada',
+        functionDesc: 'Pomo ergonómico giratorio ubicado en el extremo de la manivela (radio 140 mm) para aplicar torque manual cómodo y preciso.',
+        offsetLocal: new THREE.Vector3(140, 22, 0)
+      },
+      {
+        id: 2,
+        code: 'CMP-M50-02',
+        name: 'Manivela articulada',
+        material: 'Acero inoxidable AISI 304',
+        functionDesc: 'Brazo acodado de 140 mm de longitud radial que transmite el movimiento rotativo manual desde la perilla hacia el acople superior.',
+        offsetLocal: new THREE.Vector3(70, 5, 0)
+      },
+      {
+        id: 3,
+        code: 'CMP-M50-03',
+        name: 'Acople de eje superior',
+        material: 'Acero inoxidable AISI 304',
+        functionDesc: 'Casquillo cilíndrico escalonado que vincula mecánicamente la manivela articulada con el extremo superior del eje central de transmisión.',
+        offsetLocal: new THREE.Vector3(0, 6, 0)
+      },
+      {
+        id: 4,
+        code: 'CMP-M50-04',
+        name: 'Tapa superior',
+        material: 'Acero inoxidable AISI 304',
+        functionDesc: 'Cierre superior biselado de Ø 52 mm que sella la tolva de alimentación (cap. máx. 25 g) evitando el salto de granos durante la molienda.',
+        offsetLocal: new THREE.Vector3(0, 5, 0)
+      },
+      {
+        id: 5,
+        code: 'CMP-M50-05',
+        name: 'Cuerpo superior y eje central',
+        material: 'Acero inoxidable AISI 304 cepillado',
+        functionDesc: 'Estructura cilíndrica principal (Ø 52 mm) que aloja la cámara de alimentación (tolva) e integra el eje central de transmisión.',
+        offsetLocal: new THREE.Vector3(0, 15, 0)
+      },
+      {
+        id: 6,
+        code: 'CMP-M50-06',
+        name: 'Banda de agarre moleteado',
+        material: 'Acero inoxidable texturizado oscuro',
+        functionDesc: 'Manga cilíndrica ubicada en la zona media con grabado estriado cruzado (moleteado diamante) antideslizante para sujeción firme al girar.',
+        offsetLocal: new THREE.Vector3(0, 0, 0)
+      },
+      {
+        id: 7,
+        code: 'CMP-M50-07',
+        name: 'Muelas cónicas de cerámica',
+        material: 'Cerámica técnica de alúmina (Al₂O₃)',
+        functionDesc: 'Juego cónico (anillo externo fijo Ø 38 mm + cono interno móvil Ø 28×22 mm con selector de clics) que tritura el grano sin calentarlo.',
+        offsetLocal: new THREE.Vector3(0, 0, 0)
+      },
+      {
+        id: 8,
+        code: 'CMP-M50-08',
+        name: 'Depósito / base inferior',
+        material: 'Acero inoxidable AISI 304',
+        functionDesc: 'Vaso receptor inferior roscado (Ø 52 mm) que almacena hasta 25 g de café molido y proporciona estabilidad estructural al equipo.',
+        offsetLocal: new THREE.Vector3(0, -10, 0)
+      }
+    ];
+
+    // =========================================================================
+    // 2. CONFIGURACIÓN DE ESCENA, CÁMARA, RENDERER E ILUMINACIÓN PBR
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0b0e14');
+    scene.fog = new THREE.FogExp2('#0b0e14', 0.00085);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1, 3000);
+    camera.position.set(220, 130, 260);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    // Entorno PBR realista mediante PMREMGenerator + RoomEnvironment
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    roomEnv.dispose();
+
+    // Iluminación de estudio técnico
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 0.45);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.4);
+    keyLight.position.set(160, 260, 180);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.camera.near = 50;
+    keyLight.shadow.camera.far = 700;
+    const d = 180;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.7);
+    rimLight.position.set(-180, 120, -160);
+    scene.add(rimLight);
+
+    // Controles OrbitControls 360° con amortiguamiento
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 80;
+    controls.maxDistance = 650;
+    controls.target.set(25, 0, 0);
+
+    // Rejilla técnica sutil en el plano inferior
+    const gridHelper = new THREE.GridHelper(500, 25, 0x334155, 0x1e293b);
+    gridHelper.position.y = -115;
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.35;
+    scene.add(gridHelper);
+
+    // =========================================================================
+    // 3. GENERADORES PROCEDURALES DE TEXTURAS PBR (HTML5 CANVAS)
+    // =========================================================================
+    function createBrushedSteelTextures() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#d4d8dd';
+      ctx.fillRect(0, 0, size, size);
+
+      // Líneas finas horizontales de cepillado circunferencial
+      for (let i = 0; i < 6000; i++) {
+        const y = Math.random() * size;
+        const x = Math.random() * size;
+        const len = 30 + Math.random() * 140;
+        const shade = Math.floor(195 + Math.random() * 48);
+        ctx.strokeStyle = `rgba(${shade}, ${shade + 2}, ${shade + 5}, 0.28)`;
+        ctx.lineWidth = 0.6 + Math.random() * 0.9;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + len, y);
+        ctx.stroke();
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(2, 2);
+      return texture;
+    }
+
+    function createWalnutWoodTextures() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext('2d');
+
+      // Base nogal cálido
+      ctx.fillStyle = '#5c3317';
+      ctx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#808080';
+      bCtx.fillRect(0, 0, size, size);
+
+      // Vetas orgánicas de madera de nogal
+      for (let x = 0; x < size; x += 2) {
+        const wave = Math.sin(x * 0.04) * 14 + Math.cos(x * 0.015) * 20;
+        const tone = Math.sin(x * 0.12 + wave * 0.1);
+        const r = Math.floor(82 + tone * 26);
+        const g = Math.floor(44 + tone * 15);
+        const b = Math.floor(20 + tone * 8);
+
+        ctx.strokeStyle = `rgb(${r},${g},${b})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let y = 0; y <= size; y += 16) {
+          const offset = Math.sin(y * 0.025 + x * 0.03) * 8;
+          if (y === 0) ctx.moveTo(x + offset, y);
+          else ctx.lineTo(x + offset, y);
+        }
+        ctx.stroke();
+
+        const bVal = Math.floor(128 + tone * 35);
+        bCtx.strokeStyle = `rgb(${bVal},${bVal},${bVal})`;
+        bCtx.lineWidth = 1.5;
+        bCtx.beginPath();
+        for (let y = 0; y <= size; y += 16) {
+          const offset = Math.sin(y * 0.025 + x * 0.03) * 8;
+          if (y === 0) bCtx.moveTo(x + offset, y);
+          else bCtx.lineTo(x + offset, y);
+        }
+        bCtx.stroke();
+      }
+
+      // Poros finos oscuros
+      for (let i = 0; i < 1800; i++) {
+        const px = Math.random() * size;
+        const py = Math.random() * size;
+        ctx.fillStyle = 'rgba(28, 13, 4, 0.32)';
+        ctx.fillRect(px, py, 1.2, 6 + Math.random() * 14);
+      }
+
+      const map = new THREE.CanvasTexture(canvas);
+      map.wrapS = THREE.RepeatWrapping;
+      map.wrapT = THREE.RepeatWrapping;
+      map.colorSpace = THREE.SRGBColorSpace;
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = THREE.RepeatWrapping;
+      bumpMap.wrapT = THREE.RepeatWrapping;
+
+      return { map, bumpMap };
+    }
+
+    function createKnurlingTextures() {
+      const size = 512;
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const ctx = bumpCanvas.getContext('2d');
+
+      ctx.fillStyle = '#202020';
+      ctx.fillRect(0, 0, size, size);
+
+      const step = 16;
+      // Patrón diamante cruzado (moleteado industrial)
+      for (let y = -size; y < size * 2; y += step) {
+        for (let x = -size; x < size * 2; x += step) {
+          const grad = ctx.createRadialGradient(x, y, 1, x, y, step * 0.65);
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.55, '#999999');
+          grad.addColorStop(1, '#151515');
+          ctx.fillStyle = grad;
+
+          ctx.beginPath();
+          ctx.moveTo(x, y - step * 0.5);
+          ctx.lineTo(x + step * 0.5, y);
+          ctx.lineTo(x, y + step * 0.5);
+          ctx.lineTo(x - step * 0.5, y);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = THREE.RepeatWrapping;
+      bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(8, 3);
+
+      return { bumpMap };
+    }
+
+    function createCeramicTexture() {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#f5f2eb';
+      ctx.fillRect(0, 0, size, size);
+
+      // Micro-grano sinterizado de alúmina Al2O3
+      for (let i = 0; i < 4500; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const v = 232 + Math.floor(Math.random() * 20);
+        ctx.fillStyle = `rgb(${v}, ${v - 3}, ${v - 9})`;
+        ctx.fillRect(x, y, 1.5, 1.5);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const steelBrushTex = createBrushedSteelTextures();
+    const walnutTextures = createWalnutWoodTextures();
+    const knurlTextures = createKnurlingTextures();
+    const ceramicTex = createCeramicTexture();
+
+    // =========================================================================
+    // 4. MATERIALES PBR REALISTAS
+    // =========================================================================
+    const materials = {
+      steelBrushed: new THREE.MeshStandardMaterial({
+        color: 0xdbe0e6,
+        metalness: 0.88,
+        roughness: 0.26,
+        roughnessMap: steelBrushTex,
+        bumpMap: steelBrushTex,
+        bumpScale: 0.15,
+        side: THREE.DoubleSide
+      }),
+      steelPolished: new THREE.MeshStandardMaterial({
+        color: 0xe6ebf0,
+        metalness: 0.94,
+        roughness: 0.14,
+        side: THREE.DoubleSide
+      }),
+      knurledSteel: new THREE.MeshStandardMaterial({
+        color: 0x2b3038,
+        metalness: 0.82,
+        roughness: 0.42,
+        bumpMap: knurlTextures.bumpMap,
+        bumpScale: 1.35,
+        roughnessMap: knurlTextures.bumpMap,
+        side: THREE.DoubleSide
+      }),
+      walnutWood: new THREE.MeshStandardMaterial({
+        map: walnutTextures.map,
+        bumpMap: walnutTextures.bumpMap,
+        bumpScale: 0.35,
+        metalness: 0.04,
+        roughness: 0.36
+      }),
+      aluminaCeramic: new THREE.MeshStandardMaterial({
+        map: ceramicTex,
+        color: 0xfaf7f0,
+        metalness: 0.05,
+        roughness: 0.24,
+        side: THREE.DoubleSide
+      }),
+      shaftSteel: new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1,
+        metalness: 0.92,
+        roughness: 0.18
+      })
+    };
+
+    // Guardar materiales que se vuelven translúcidos en modo Rayos X
+    const xrayMaterials = [
+      materials.steelBrushed,
+      materials.knurledSteel
+    ];
+
+    // =========================================================================
+    // 5. CONSTRUCCIÓN DE GEOMETRÍAS 3D EXACTAS A ESCALA (1 UNIDAD = 1 MM)
+    // =========================================================================
+    // Coordenadas verticales del modelo ensamblado (Altura total 165 mm, centrado en Y = 0):
+    // Y = -82.5 mm -> Base inferior del depósito
+    // Y = -28.5 mm -> Unión roscada entre depósito inferior (H=54 mm) y cuerpo superior
+    // Y = -26.0 mm a -4.0 mm -> Cámara de muelas cónicas (H=22 mm, Ø38 / Ø28)
+    // Y = -18.0 mm a +26.0 mm -> Banda de agarre moleteada (H=44 mm, Ø53.6 mm)
+    // Y = +53.5 mm -> Borde superior del cuerpo (H=82 mm)
+    // Y = +59.5 mm -> Tapa superior (H=6 mm visible + cuello interno)
+    // Y = +68.5 mm -> Acople superior (H=9 mm)
+    // Y = +82.5 mm -> Extremo superior de la perilla de nogal (Altura total exacta = 165 mm)
+
+    const grinderRoot = new THREE.Group();
+    scene.add(grinderRoot);
+
+    // Grupos principales de las 8 piezas
+    const partGroups = {};
+    const clickableMeshes = [];
+
+    function registerPartMesh(mesh, partId) {
+      mesh.userData.partId = partId;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      clickableMeshes.push(mesh);
+    }
+
+    // -------------------------------------------------------------------------
+    // PIEZA 8: Depósito / Base Inferior (Ø 52 mm, altura 54 mm, Y: -82.5 a -28.5)
+    // -------------------------------------------------------------------------
+    const part8Group = new THREE.Group();
+    part8Group.position.set(0, -55.5, 0); // Centro local de la pieza 8
+    {
+      // Perfil Lathe hueco para vaso receptor con cuello roscado
+      const pts = [
+        new THREE.Vector2(0, -27),
+        new THREE.Vector2(24.5, -27),
+        new THREE.Vector2(26.0, -25.5), // Chaflán base
+        new THREE.Vector2(26.0, 19.0),  // Pared exterior Ø 52 mm
+        new THREE.Vector2(24.6, 19.5),  // Escalón de cuello roscado
+        new THREE.Vector2(24.6, 27.0),  // Borde superior del cuello
+        new THREE.Vector2(22.5, 27.0),  // Grosor de pared
+        new THREE.Vector2(22.5, -23.0), // Pared interna
+        new THREE.Vector2(0, -23.0)     // Fondo interno
+      ];
+      const cupGeo = new THREE.LatheGeometry(pts, 64);
+      const cupMesh = new THREE.Mesh(cupGeo, materials.steelBrushed);
+      registerPartMesh(cupMesh, 8);
+      part8Group.add(cupMesh);
+
+      // Filetes de rosca helicoidal en el cuello superior (Y local: 20 a 26)
+      for (let t = 0; t < 4; t++) {
+        const threadGeo = new THREE.TorusGeometry(24.75, 0.42, 10, 64);
+        threadGeo.rotateX(Math.PI / 2);
+        const threadMesh = new THREE.Mesh(threadGeo, materials.steelPolished);
+        threadMesh.position.y = 20.4 + t * 1.65;
+        registerPartMesh(threadMesh, 8);
+        part8Group.add(threadMesh);
+      }
+    }
+    partGroups[8] = part8Group;
+    grinderRoot.add(part8Group);
+
+    // -------------------------------------------------------------------------
+    // PIEZA 7: Conjunto de Muelas Cónicas de Cerámica Al2O3 (Subpiezas 7a y 7b)
+    // -------------------------------------------------------------------------
+    const part7Group = new THREE.Group();
+    part7Group.position.set(0, -16.0, 0);
+
+    // 7a. Anillo Externo Fijo (Ø 38 mm exterior, altura 16 mm, estrías internas)
+    const burrOuterGroup = new THREE.Group();
+    {
+      const outerR = 19.0; // Ø 38 mm
+      const innerTopR = 15.8;
+      const innerBotR = 13.8;
+      const h = 16.0;
+
+      const ringPts = [
+        new THREE.Vector2(innerBotR, -h / 2),
+        new THREE.Vector2(outerR, -h / 2),
+        new THREE.Vector2(outerR, h / 2),
+        new THREE.Vector2(innerTopR, h / 2),
+        new THREE.Vector2(innerBotR, -h / 2)
+      ];
+      const ringGeo = new THREE.LatheGeometry(ringPts, 48);
+      const ringMesh = new THREE.Mesh(ringGeo, materials.aluminaCeramic);
+      registerPartMesh(ringMesh, 7);
+      burrOuterGroup.add(ringMesh);
+
+      // Muescas exteriores de anclaje al cuerpo
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        const lugGeo = new THREE.BoxGeometry(2.2, h * 0.7, 3.0);
+        const lug = new THREE.Mesh(lugGeo, materials.aluminaCeramic);
+        lug.position.set(Math.cos(angle) * (outerR + 0.5), 0, Math.sin(angle) * (outerR + 0.5));
+        lug.rotation.y = -angle;
+        registerPartMesh(lug, 7);
+        burrOuterGroup.add(lug);
+      }
+
+      // 24 Estrías/dientes internos de trituración en el anillo
+      const numTeeth = 24;
+      for (let i = 0; i < numTeeth; i++) {
+        const angle = (i / numTeeth) * Math.PI * 2;
+        const toothGeo = new THREE.BoxGeometry(1.1, h * 0.92, 0.9);
+        const tooth = new THREE.Mesh(toothGeo, materials.aluminaCeramic);
+        const midR = (innerTopR + innerBotR) * 0.5 - 0.25;
+        tooth.position.set(Math.cos(angle) * midR, 0, Math.sin(angle) * midR);
+        tooth.rotation.y = -angle;
+        tooth.rotation.z = 0.22; // Inclinación de corte
+        registerPartMesh(tooth, 7);
+        burrOuterGroup.add(tooth);
+      }
+    }
+    part7Group.add(burrOuterGroup);
+
+    // 7b. Cono Interno Móvil (Ø base 28 mm, altura 22 mm, estrías helicoidales + selector de clics)
+    const burrInnerGroup = new THREE.Group();
+    {
+      const baseR = 14.0; // Ø 28 mm
+      const topR = 6.2;
+      const coneH = 22.0;
+
+      const coneGeo = new THREE.CylinderGeometry(topR, baseR, coneH, 48, 1);
+      const coneMesh = new THREE.Mesh(coneGeo, materials.aluminaCeramic);
+      registerPartMesh(coneMesh, 7);
+      burrInnerGroup.add(coneMesh);
+
+      // 18 Estrías cónicas helicoidales en relieve 3D
+      const flutes = 18;
+      for (let i = 0; i < flutes; i++) {
+        const baseAngle = (i / flutes) * Math.PI * 2;
+        const curvePts = [];
+        const steps = 10;
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const y = -coneH / 2 + 0.8 + t * (coneH - 1.6);
+          const r = THREE.MathUtils.lerp(baseR + 0.35, topR + 0.25, t);
+          const a = baseAngle + t * 0.55; // Giro helicoidal
+          curvePts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+        }
+        const fluteCurve = new THREE.CatmullRomCurve3(curvePts);
+        const fluteGeo = new THREE.TubeGeometry(fluteCurve, 12, 0.52, 6, false);
+        const fluteMesh = new THREE.Mesh(fluteGeo, materials.aluminaCeramic);
+        registerPartMesh(fluteMesh, 7);
+        burrInnerGroup.add(fluteMesh);
+      }
+
+      // Selector inferior de ajuste de granulometría por clics (debajo del cono)
+      const dialGeo = new THREE.CylinderGeometry(9.5, 9.5, 4.5, 24);
+      const dialMesh = new THREE.Mesh(dialGeo, materials.steelPolished);
+      dialMesh.position.y = -coneH / 2 - 2.6;
+      registerPartMesh(dialMesh, 7);
+      burrInnerGroup.add(dialMesh);
+
+      // Aletas de agarre del selector de clics
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        const finGeo = new THREE.BoxGeometry(2.0, 3.8, 1.4);
+        const fin = new THREE.Mesh(finGeo, materials.steelPolished);
+        fin.position.set(Math.cos(a) * 9.8, -coneH / 2 - 2.6, Math.sin(a) * 9.8);
+        fin.rotation.y = -a;
+        registerPartMesh(fin, 7);
+        burrInnerGroup.add(fin);
+      }
+    }
+    part7Group.add(burrInnerGroup);
+    partGroups[7] = part7Group;
+    grinderRoot.add(part7Group);
+
+    // -------------------------------------------------------------------------
+    // PIEZA 5: Cuerpo Superior (Ø 52 mm, H = 82 mm, Y: -28.5 a +53.5) + Eje Central
+    // -------------------------------------------------------------------------
+    const part5Group = new THREE.Group();
+    part5Group.position.set(0, 12.5, 0); // Centro de Y(-28.5 a +53.5)
+    {
+      // Cilindro hueco con rebaje central para alojar la banda moleteada y tolva interna
+      const bodyPts = [
+        new THREE.Vector2(22.8, -41.0), // Borde roscado inferior interno
+        new THREE.Vector2(26.0, -41.0), // Pared exterior Ø 52 mm
+        new THREE.Vector2(26.0, -14.5), // Tramo liso inferior
+        new THREE.Vector2(25.2, -14.5), // Rebaje donde asienta la banda moleteada
+        new THREE.Vector2(25.2, 23.5),
+        new THREE.Vector2(26.0, 23.5),  // Tramo liso superior
+        new THREE.Vector2(26.0, 41.0),  // Borde superior tolva
+        new THREE.Vector2(23.2, 41.0),  // Grosor pared tolva
+        new THREE.Vector2(23.2, -26.0), // Cámara interna tolva (cap. 25g)
+        new THREE.Vector2(19.5, -26.0), // Asiento superior de muela externa
+        new THREE.Vector2(19.5, -36.0),
+        new THREE.Vector2(22.8, -36.0),
+        new THREE.Vector2(22.8, -41.0)
+      ];
+      const bodyGeo = new THREE.LatheGeometry(bodyPts, 64);
+      const bodyMesh = new THREE.Mesh(bodyGeo, materials.steelBrushed);
+      registerPartMesh(bodyMesh, 5);
+      part5Group.add(bodyMesh);
+
+      // Puente/cruceta soporte de rodamiento superior interno
+      const bridgeGeo = new THREE.BoxGeometry(46.0, 3.0, 5.5);
+      const bridgeMesh = new THREE.Mesh(bridgeGeo, materials.steelPolished);
+      bridgeMesh.position.y = 32.0;
+      registerPartMesh(bridgeMesh, 5);
+      part5Group.add(bridgeMesh);
+
+      const hubGeo = new THREE.CylinderGeometry(6.0, 6.0, 6.0, 24);
+      const hubMesh = new THREE.Mesh(hubGeo, materials.steelPolished);
+      hubMesh.position.y = 32.0;
+      registerPartMesh(hubMesh, 5);
+      part5Group.add(hubMesh);
+
+      // Eje central de transmisión en acero inoxidable (atraviesa desde muelas hasta acople)
+      const shaftGeo = new THREE.CylinderGeometry(3.2, 3.2, 98.0, 24);
+      const shaftMesh = new THREE.Mesh(shaftGeo, materials.shaftSteel);
+      shaftMesh.position.y = 10.0; // Desde Y=-26 hasta Y=+72 en coordenadas globales
+      registerPartMesh(shaftMesh, 5);
+      part5Group.add(shaftMesh);
+    }
+    partGroups[5] = part5Group;
+    grinderRoot.add(part5Group);
+
+    // -------------------------------------------------------------------------
+    // PIEZA 6: Banda de Agarre Moleteado (Ø 53.2 mm, H = 38 mm, Y: -2 a +36)
+    // -------------------------------------------------------------------------
+    const part6Group = new THREE.Group();
+    part6Group.position.set(0, 17.0, 0);
+    {
+      const bandPts = [
+        new THREE.Vector2(25.25, -19.0),
+        new THREE.Vector2(26.55, -18.2), // Chaflán inferior
+        new THREE.Vector2(26.55, 18.2),  // Superficie exterior moleteada
+        new THREE.Vector2(25.25, 19.0),  // Chaflán superior
+        new THREE.Vector2(25.25, -19.0)
+      ];
+      const bandGeo = new THREE.LatheGeometry(bandPts, 64);
+      const bandMesh = new THREE.Mesh(bandGeo, materials.knurledSteel);
+      registerPartMesh(bandMesh, 6);
+      part6Group.add(bandMesh);
+    }
+    partGroups[6] = part6Group;
+    grinderRoot.add(part6Group);
+
+    // -------------------------------------------------------------------------
+    // PIEZA 4: Tapa Superior (Ø 52 mm, Y: +53.5 a +59.5)
+    // -------------------------------------------------------------------------
+    const part4Group = new THREE.Group();
+    part4Group.position.set(0, 56.5, 0);
+    {
+      const lidPts = [
+        new THREE.Vector2(4.2, -5.5),   // Cuello guía inferior que encaja en la tolva
+        new THREE.Vector2(23.0, -5.5),
+        new THREE.Vector2(23.0, -3.0),
+        new THREE.Vector2(26.0, -3.0),  // Borde exterior Ø 52 mm
+        new THREE.Vector2(26.0, 1.5),
+        new THREE.Vector2(24.5, 3.0),   // Bisel superior elegante
+        new THREE.Vector2(5.5, 3.0),
+        new THREE.Vector2(4.2, 2.0),    // Orificio central para el eje
+        new THREE.Vector2(4.2, -5.5)
+      ];
+      const lidGeo = new THREE.LatheGeometry(lidPts, 64);
+      const lidMesh = new THREE.Mesh(lidGeo, materials.steelBrushed);
+      registerPartMesh(lidMesh, 4);
+      part4Group.add(lidMesh);
+    }
+    partGroups[4] = part4Group;
+    grinderRoot.add(part4Group);
+
+    // -------------------------------------------------------------------------
+    // PIEZA 3: Acople de Eje Superior (Ø 16 mm, H = 9 mm, Y: +59.5 a +68.5)
+    // -------------------------------------------------------------------------
+    const part3Group = new THREE.Group();
+    part3Group.position.set(0, 64.0, 0);
+    {
+      const couplerPts = [
+        new THREE.Vector2(3.4, -4.5),
+        new THREE.Vector2(8.2, -4.5),
+        new THREE.Vector2(8.2, 3.5),
+        new THREE.Vector2(7.2, 4.5),
+        new THREE.Vector2(3.4, 4.5),
+        new THREE.Vector2(3.4, -4.5)
+      ];
+      const couplerGeo = new THREE.LatheGeometry(couplerPts, 36);
+      const couplerMesh = new THREE.Mesh(couplerGeo, materials.steelPolished);
+      registerPartMesh(couplerMesh, 3);
+      part3Group.add(couplerMesh);
+    }
+    partGroups[3] = part3Group;
+    grinderRoot.add(part3Group);
+
+    // -------------------------------------------------------------------------
+    // PIEZA 2: Manivela Articulada en Acero Inox (Radio exacto 140 mm)
+    // -------------------------------------------------------------------------
+    const part2Group = new THREE.Group();
+    part2Group.position.set(0, 64.0, 0);
+    {
+      // Anillo ojo de acople alrededor del eje central (X = 0)
+      const eyeGeo = new THREE.CylinderGeometry(8.6, 8.6, 4.5, 32);
+      const eyeMesh = new THREE.Mesh(eyeGeo, materials.steelPolished);
+      registerPartMesh(eyeMesh, 2);
+      part2Group.add(eyeMesh);
+
+      // Perfil acodado de la manivela según plano de corte A-A' y vista lateral (0 a 140 mm)
+      const crankPoints = [
+        new THREE.Vector3(6, 0, 0),
+        new THREE.Vector3(34, 0, 0),
+        new THREE.Vector3(58, -11, 0),
+        new THREE.Vector3(134, -11, 0),
+        new THREE.Vector3(140, -9.5, 0),
+        new THREE.Vector3(140, -1, 0) // Pin vertical donde encaja la perilla de nogal
+      ];
+      const crankCurve = new THREE.CatmullRomCurve3(crankPoints, false, 'catmullrom', 0.15);
+      const armGeo = new THREE.TubeGeometry(crankCurve, 64, 2.6, 16, false);
+      const armMesh = new THREE.Mesh(armGeo, materials.steelPolished);
+      registerPartMesh(armMesh, 2);
+      part2Group.add(armMesh);
+
+      // Arandela base del pin de la perilla en X = 140 mm
+      const washerGeo = new THREE.CylinderGeometry(5.2, 5.2, 2.0, 24);
+      const washerMesh = new THREE.Mesh(washerGeo, materials.steelPolished);
+      washerMesh.position.set(140, -5.5, 0);
+      registerPartMesh(washerMesh, 2);
+      part2Group.add(washerMesh);
+    }
+    partGroups[2] = part2Group;
+    grinderRoot.add(part2Group);
+
+    // -------------------------------------------------------------------------
+    // PIEZA 1: Perilla de Nogal Ergonómica (En X = 140 mm, tope en Y = +82.5 mm)
+    // -------------------------------------------------------------------------
+    const part1Group = new THREE.Group();
+    part1Group.position.set(140, 71.0, 0);
+    {
+      // Perfil torneado ergonómico tipo pera/barril (altura 23 mm -> tope en Y = 71 + 11.5 = +82.5 mm)
+      const knobPts = [
+        new THREE.Vector2(0, -11.5),
+        new THREE.Vector2(7.5, -11.5),
+        new THREE.Vector2(10.5, -8.5),
+        new THREE.Vector2(14.8, -1.5),
+        new THREE.Vector2(16.2, 4.5),   // Diámetro máximo ergonómico ~32.4 mm
+        new THREE.Vector2(14.5, 8.8),
+        new THREE.Vector2(9.5, 11.0),
+        new THREE.Vector2(0, 11.5)
+      ];
+      const knobGeo = new THREE.LatheGeometry(knobPts, 48);
+      const knobMesh = new THREE.Mesh(knobGeo, materials.walnutWood);
+      registerPartMesh(knobMesh, 1);
+      part1Group.add(knobMesh);
+
+      // Casquillo metálico inferior de bronce/acero en la base de la perilla
+      const ferruleGeo = new THREE.CylinderGeometry(7.8, 6.2, 2.8, 32);
+      const ferruleMesh = new THREE.Mesh(ferruleGeo, materials.steelPolished);
+      ferruleMesh.position.y = -11.5;
+      registerPartMesh(ferruleMesh, 1);
+      part1Group.add(ferruleMesh);
+    }
+    partGroups[1] = part1Group;
+    grinderRoot.add(part1Group);
+
+    // =========================================================================
+    // 6. POSICIONES BASE (ENSAMBLADAS) Y LÓGICA DE DESARME ESCALONADO
+    // =========================================================================
+    const baseTransforms = {
+      1: { y: part1Group.position.y, x: part1Group.position.x },
+      2: { y: part2Group.position.y },
+      3: { y: part3Group.position.y },
+      4: { y: part4Group.position.y },
+      5: { y: part5Group.position.y },
+      6: { y: part6Group.position.y },
+      7: { y: part7Group.position.y },
+      71: { y: burrOuterGroup.position.y },
+      72: { y: burrInnerGroup.position.y },
+      8: { y: part8Group.position.y }
+    };
+
+    // Función auxiliar de interpolación suave por rango (0 a 1)
+    function rangeProgress(val, start, end) {
+      if (val <= start) return 0;
+      if (val >= end) return 1;
+      const t = (val - start) / (end - start);
+      // Curva cúbica suave (easeInOutCubic)
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    const sliderEl = document.getElementById('explode-slider');
+    const percentEl = document.getElementById('explode-percent');
+    const stageLabelEl = document.getElementById('stage-label');
+
+    const animState = { progress: 0 };
+    let isGrinding = false;
+
+    function updateExplodedView(progressPercent) {
+      const p = progressPercent / 100; // 0.0 a 1.0
+
+      // Etapas secuenciales exactas de despiece técnico:
+      // 1) Perilla de nogal sube (0% -> 22%)
+      const t1 = rangeProgress(p, 0.00, 0.22);
+      // 2) Manivela articulada sube (10% -> 35%)
+      const t2 = rangeProgress(p, 0.10, 0.35);
+      // 3) Acople de eje superior sube (22% -> 46%)
+      const t3 = rangeProgress(p, 0.22, 0.46);
+      // 4) Tapa superior sube (34% -> 58%)
+      const t4 = rangeProgress(p, 0.34, 0.58);
+      // 5) Cuerpo superior se eleva y Banda de agarre se desliza fuera del cuerpo (46% -> 74%)
+      const t5 = rangeProgress(p, 0.46, 0.74);
+      const t6 = rangeProgress(p, 0.52, 0.78);
+      // 6) Muelas cónicas de cerámica se separan (anillo externo vs cono interno) (64% -> 90%)
+      const t7 = rangeProgress(p, 0.64, 0.90);
+      // 7) Depósito / base inferior desciende (74% -> 100%)
+      const t8 = rangeProgress(p, 0.74, 1.00);
+
+      // Aplicar desplazamientos verticales calculados para evitar colisiones
+      part1Group.position.y = baseTransforms[1].y + t1 * 128;
+      part2Group.position.y = baseTransforms[2].y + t2 * 96;
+      part3Group.position.y = baseTransforms[3].y + t3 * 72;
+      part4Group.position.y = baseTransforms[4].y + t4 * 48;
+      part5Group.position.y = baseTransforms[5].y + t5 * 28;
+      part6Group.position.y = baseTransforms[6].y - t6 * 14; // Desliza hacia abajo fuera del cuerpo
+
+      // Separación interna de las muelas de cerámica
+      part7Group.position.y = baseTransforms[7].y - t7 * 24;
+      burrOuterGroup.position.y = baseTransforms[71].y + t7 * 14;
+      burrInnerGroup.position.y = baseTransforms[72].y - t7 * 14;
+
+      // Descenso del vaso receptor inferior
+      part8Group.position.y = baseTransforms[8].y - t8 * 68;
+
+      // Actualizar texto descriptivo de la etapa actual
+      percentEl.textContent = `${Math.round(progressPercent)}%`;
+      if (progressPercent < 1) {
+        stageLabelEl.textContent = 'Conjunto Ensamblado (0%)';
+      } else if (progressPercent < 25) {
+        stageLabelEl.textContent = '1-2. Desacoplando Perilla y Manivela';
+      } else if (progressPercent < 48) {
+        stageLabelEl.textContent = '3-4. Retirando Acople y Tapa Superior';
+      } else if (progressPercent < 70) {
+        stageLabelEl.textContent = '5-6. Separando Cuerpo y Banda Moleteada';
+      } else if (progressPercent < 95) {
+        stageLabelEl.textContent = '7. Separando Muelas Cónicas Al₂O₃';
+      } else {
+        stageLabelEl.textContent = '8. Despiece Técnico Completo (100%)';
+      }
+
+      // Si se empieza a desarmar, detener molienda automática
+      if (progressPercent > 2 && isGrinding) {
+        toggleGrinding(false);
+      }
+    }
+
+    sliderEl.addEventListener('input', (e) => {
+      gsap.killTweensOf(animState);
+      animState.progress = parseFloat(e.target.value);
+      updateExplodedView(animState.progress);
+    });
+
+    // Botones de acción rápida animados con GSAP
+    document.getElementById('btn-assemble').addEventListener('click', () => {
+      gsap.killTweensOf(animState);
+      gsap.to(animState, {
+        progress: 0,
+        duration: 1.35,
+        ease: 'power3.inOut',
+        onUpdate: () => {
+          sliderEl.value = animState.progress;
+          updateExplodedView(animState.progress);
+        }
+      });
+    });
+
+    document.getElementById('btn-explode').addEventListener('click', () => {
+      if (isGrinding) toggleGrinding(false);
+      gsap.killTweensOf(animState);
+      gsap.to(animState, {
+        progress: 100,
+        duration: 1.5,
+        ease: 'power3.inOut',
+        onUpdate: () => {
+          sliderEl.value = animState.progress;
+          updateExplodedView(animState.progress);
+        }
+      });
+    });
+
+    // =========================================================================
+    // 7. SIMULACIÓN DE MOLIENDA Y VISTA RAYOS X
+    // =========================================================================
+    const btnGrind = document.getElementById('btn-grind');
+    function toggleGrinding(forceState) {
+      isGrinding = typeof forceState === 'boolean' ? forceState : !isGrinding;
+      btnGrind.classList.toggle('active', isGrinding);
+
+      if (isGrinding && animState.progress > 0) {
+        gsap.killTweensOf(animState);
+        gsap.to(animState, {
+          progress: 0,
+          duration: 0.9,
+          ease: 'power2.out',
+          onUpdate: () => {
+            sliderEl.value = animState.progress;
+            updateExplodedView(animState.progress);
+          }
+        });
+      }
+    }
+    btnGrind.addEventListener('click', () => toggleGrinding());
+
+    // Vista Rayos X / Corte semitransparente
+    let isXray = false;
+    const btnXray = document.getElementById('btn-xray');
+    btnXray.addEventListener('click', () => {
+      isXray = !isXray;
+      btnXray.classList.toggle('active', isXray);
+
+      xrayMaterials.forEach((mat) => {
+        mat.transparent = isXray;
+        mat.depthWrite = !isXray;
+        gsap.to(mat, {
+          opacity: isXray ? 0.24 : 1.0,
+          duration: 0.45,
+          ease: 'power2.out'
+        });
+      });
+    });
+
+    // =========================================================================
+    // 8. INTERFAZ BOM, SELECCIÓN DE PIEZAS Y ETIQUETAS FLOTANTES 3D
+    // =========================================================================
+    const bomListEl = document.getElementById('bom-list');
+    const labelsLayerEl = document.getElementById('labels-layer');
+    const detailCodeEl = document.getElementById('detail-code');
+    const detailTitleEl = document.getElementById('detail-title');
+    const detailMatEl = document.getElementById('detail-material');
+    const detailDescEl = document.getElementById('detail-desc');
+    const resetSelBtn = document.getElementById('reset-selection-btn');
+
+    let selectedPartId = null;
+    let showLabels = true;
+    const labelElements = {};
+
+    // Crear elementos del panel BOM y etiquetas flotantes 3D
+    PARTS_METADATA.forEach((part) => {
+      // Fila en lista BOM
+      const itemBtn = document.createElement('button');
+      itemBtn.dataset.partId = part.id;
+      itemBtn.className = 'bom-item w-full text-left px-3 py-2 rounded-xl bg-slate-800/50 hover:bg-slate-700/70 border border-slate-700/50 transition-all flex items-center gap-2.5';
+      itemBtn.innerHTML = `
+        <span class="w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono-tech font-bold text-xs flex items-center justify-center shrink-0">${part.id}</span>
+        <div class="min-w-0 flex-1">
+          <p class="text-xs font-semibold text-slate-100 truncate">${part.name}</p>
+          <p class="text-[10px] text-slate-400 truncate">${part.material}</p>
+        </div>
+      `;
+      itemBtn.addEventListener('click', () => selectPart(part.id, true));
+      bomListEl.appendChild(itemBtn);
+
+      // Etiqueta flotante 3D
+      const pin = document.createElement('div');
+      pin.className = 'callout-pin';
+      pin.innerHTML = `
+        <div class="callout-badge">
+          <span class="callout-num">${part.id}</span>
+          <span>${part.name}</span>
+        </div>
+      `;
+      pin.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectPart(part.id, true);
+      });
+      labelsLayerEl.appendChild(pin);
+      labelElements[part.id] = pin;
+    });
+
+    function selectPart(partId, focusCamera = false) {
+      selectedPartId = partId;
+      const part = PARTS_METADATA.find((p) => p.id === partId);
+      if (!part) return;
+
+      // Actualizar estilos en lista BOM
+      document.querySelectorAll('.bom-item').forEach((el) => {
+        const isMatch = Number(el.dataset.partId) === partId;
+        el.classList.toggle('border-amber-400', isMatch);
+        el.classList.toggle('bg-amber-500/15', isMatch);
+      });
+
+      // Actualizar etiquetas flotantes
+      Object.entries(labelElements).forEach(([id, el]) => {
+        el.classList.toggle('selected', Number(id) === partId);
+      });
+
+      // Actualizar ficha de detalle técnico
+      detailCodeEl.textContent = part.code;
+      detailTitleEl.textContent = `${part.id}. ${part.name}`;
+      detailMatEl.textContent = `Material: ${part.material}`;
+      detailDescEl.textContent = part.functionDesc;
+      resetSelBtn.classList.remove('hidden');
+
+      // Efecto visual de resaltado emissive breve en la pieza seleccionada
+      const group = partGroups[partId];
+      if (group) {
+        group.traverse((child) => {
+          if (child.isMesh && child.material) {
+            const origEmissive = child.material.emissive ? child.material.emissive.getHex() : 0x000000;
+            child.material.emissive = new THREE.Color(0xd97706);
+            child.material.emissiveIntensity = 0.45;
+            gsap.to(child.material, {
+              emissiveIntensity: 0,
+              duration: 0.9,
+              ease: 'power2.out',
+              onComplete: () => {
+                child.material.emissive.setHex(origEmissive);
+              }
+            });
+          }
+        });
+
+        if (focusCamera) {
+          const worldTarget = new THREE.Vector3();
+          group.getWorldPosition(worldTarget);
+          gsap.to(controls.target, {
+            x: worldTarget.x,
+            y: worldTarget.y,
+            z: worldTarget.z,
+            duration: 0.85,
+            ease: 'power2.out'
+          });
+        }
+      }
+    }
+
+    function clearPartSelection() {
+      selectedPartId = null;
+      document.querySelectorAll('.bom-item').forEach((el) => {
+        el.classList.remove('border-amber-400', 'bg-amber-500/15');
+      });
+      Object.values(labelElements).forEach((el) => el.classList.remove('selected'));
+      detailCodeEl.textContent = 'CONJUNTO COMPLETO';
+      detailTitleEl.textContent = 'ANDES-PRO M50 (8 Piezas)';
+      detailMatEl.textContent = 'Material: Acero Inox AISI 304, Nogal y Cerámica Al₂O₃';
+      detailDescEl.textContent = 'Dispositivo mecánico portátil de molienda manual con muelas cónicas de precisión (Cap. máx. 25 g).';
+      resetSelBtn.classList.add('hidden');
+    }
+
+    resetSelBtn.addEventListener('click', clearPartSelection);
+
+    // Toggle Etiquetas Flotantes
+    const btnLabels = document.getElementById('btn-labels');
+    btnLabels.addEventListener('click', () => {
+      showLabels = !showLabels;
+      btnLabels.classList.toggle('active', showLabels);
+      labelsLayerEl.style.opacity = showLabels ? '1' : '0';
+      labelsLayerEl.style.pointerEvents = showLabels ? 'auto' : 'none';
+    });
+
+    // Toggle Panel Lateral BOM
+    const bomSidebar = document.getElementById('bom-sidebar');
+    document.getElementById('toggle-bom-btn').addEventListener('click', () => {
+      bomSidebar.classList.toggle('translate-x-[120%]');
+    });
+    document.getElementById('close-bom-btn').addEventListener('click', () => {
+      bomSidebar.classList.add('translate-x-[120%]');
+    });
+
+    // En pantallas móviles pequeñas, ocultar sidebar por defecto para maximizar área 3D
+    if (window.innerWidth < 768) {
+      bomSidebar.classList.add('translate-x-[120%]');
+    }
+
+    // Raycasting para seleccionar piezas directamente haciendo clic en el modelo 3D
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 6) return; // Fue un arrastre de rotación, no un clic
+
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      if (hits.length > 0) {
+        const hitPartId = hits[0].object.userData.partId;
+        if (hitPartId) {
+          selectPart(hitPartId, false);
+        }
+      }
+    });
+
+    // =========================================================================
+    // 9. VISTAS DE CÁMARA RÁPIDA (ISOMÉTRICA, FRONTAL, LATERAL, SUPERIOR, MUELAS)
+    // =========================================================================
+    const CAMERA_PRESETS = {
+      iso: { pos: new THREE.Vector3(220, 130, 260), target: new THREE.Vector3(25, 0, 0) },
+      front: { pos: new THREE.Vector3(0, 10, 310), target: new THREE.Vector3(25, 0, 0) },
+      side: { pos: new THREE.Vector3(320, 10, 0), target: new THREE.Vector3(0, 0, 0) },
+      top: { pos: new THREE.Vector3(25, 320, 10), target: new THREE.Vector3(25, 0, 0) },
+      burrs: { pos: new THREE.Vector3(95, -5, 115), target: new THREE.Vector3(0, -18, 0) }
+    };
+
+    document.querySelectorAll('.cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.cam-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const key = btn.dataset.cam;
+        const preset = CAMERA_PRESETS[key];
+        if (!preset) return;
+
+        // Si elige "Detalle Muelas" y el molinillo está cerrado sin Rayos X, abrir ligeramente para ver las muelas
+        if (key === 'burrs' && animState.progress < 75 && !isXray) {
+          gsap.killTweensOf(animState);
+          gsap.to(animState, {
+            progress: 86,
+            duration: 1.2,
+            ease: 'power2.inOut',
+            onUpdate: () => {
+              sliderEl.value = animState.progress;
+              updateExplodedView(animState.progress);
+            }
+          });
+        }
+
+        gsap.to(camera.position, {
+          x: preset.pos.x,
+          y: preset.pos.y,
+          z: preset.pos.z,
+          duration: 1.1,
+          ease: 'power3.inOut'
+        });
+
+        gsap.to(controls.target, {
+          x: preset.target.x,
+          y: preset.target.y,
+          z: preset.target.z,
+          duration: 1.1,
+          ease: 'power3.inOut'
+        });
+      });
+    });
+
+    // =========================================================================
+    // 10. PROYECCIÓN DE ETIQUETAS 3D -> 2D Y BUCLE DE ANIMACIÓN
+    // =========================================================================
+    const tempVec = new THREE.Vector3();
+
+    function updateCalloutPositions() {
+      if (!showLabels) return;
+
+      const widthHalf = window.innerWidth / 2;
+      const heightHalf = window.innerHeight / 2;
+
+      PARTS_METADATA.forEach((part) => {
+        const group = partGroups[part.id];
+        const pin = labelElements[part.id];
+        if (!group || !pin) return;
+
+        // Calcular punto ancla en espacio mundial
+        tempVec.copy(part.offsetLocal);
+        group.localToWorld(tempVec);
+        tempVec.project(camera);
+
+        // Ocultar si está detrás de la cámara
+        if (tempVec.z > 1) {
+          pin.style.opacity = '0';
+          return;
+        }
+
+        const x = (tempVec.x * widthHalf) + widthHalf;
+        const y = -(tempVec.y * heightHalf) + heightHalf;
+
+        pin.style.opacity = '1';
+        pin.style.left = `${x}px`;
+        pin.style.top = `${y}px`;
+      });
+    }
+
+    // Responsividad ante cambio de tamaño de ventana
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Bucle principal de renderizado
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+
+      // Animación de molienda manual cuando está activa
+      if (isGrinding) {
+        const rotSpeed = delta * 2.8;
+        // Rotar manivela, perilla, acople y cono interno alrededor del eje Y
+        part2Group.rotation.y += rotSpeed;
+        part3Group.rotation.y += rotSpeed;
+        burrInnerGroup.rotation.y += rotSpeed;
+
+        // Mantener la perilla de nogal órbita a 140 mm siguiendo la manivela y rotando sobre su propio eje
+        const angle = part2Group.rotation.y;
+        part1Group.position.x = Math.cos(angle) * 140;
+        part1Group.position.z = -Math.sin(angle) * 140;
+        part1Group.rotation.y += rotSpeed * 1.5;
+      }
+
+      controls.update();
+      updateCalloutPositions();
+      renderer.render(scene, camera);
+    }
+
+    // Iniciar aplicación tras carga completa
+    window.addEventListener('load', () => {
+      animate();
+      const loader = document.getElementById('loader-overlay');
+      setTimeout(() => {
+        loader.style.opacity = '0';
+        setTimeout(() => loader.remove(), 500);
+      }, 350);
+    });
+  </script>
+</body>
+</html>
